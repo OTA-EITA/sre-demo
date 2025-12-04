@@ -1,0 +1,27 @@
+# OS
+.DS_Store
+
+# Editor
+.vscode/
+.idea/
+
+# Build
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test
+*.test
+*.out
+
+# Dependency
+vendor/
+
+# Docker volumes
+data/
+
+# Temp files
+*.tmp
+*.log
+ok

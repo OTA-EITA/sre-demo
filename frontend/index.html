@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SRE Demo - Dashboard</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    header h1 {
+      font-size: 2rem;
+      color: #00d9ff;
+    }
+    header p {
+      color: #888;
+      margin-top: 5px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+    .card {
+      background: #16213e;
+      border-radius: 12px;
+      padding: 20px;
+      border: 1px solid #0f3460;
+    }
+    .card h3 {
+      font-size: 0.9rem;
+      color: #888;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .metric {
+      font-size: 2.5rem;
+      font-weight: bold;
+    }
+    .metric.good { color: #00ff88; }
+    .metric.warning { color: #ffaa00; }
+    .metric.bad { color: #ff4444; }
+    .metric-unit {
+      font-size: 1rem;
+      color: #888;
+      margin-left: 5px;
+    }
+    .status-indicator {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-right: 8px;
+      animation: pulse 2s infinite;
+    }
+    .status-indicator.healthy { background: #00ff88; }
+    .status-indicator.degraded { background: #ffaa00; }
+    .status-indicator.down { background: #ff4444; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .chaos-panel {
+      background: #16213e;
+      border-radius: 12px;
+      padding: 20px;
+      border: 1px solid #0f3460;
+      margin-bottom: 20px;
+    }
+    .chaos-panel h2 {
+      color: #ff6b6b;
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .chaos-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+    }
+    .chaos-control {
+      background: #0f3460;
+      padding: 15px;
+      border-radius: 8px;
+    }
+    .chaos-control label {
+      display: block;
+      margin-bottom: 8px;
+      color: #aaa;
+      font-size: 0.85rem;
+    }
+    .chaos-control input[type="range"] {
+      width: 100%;
+      margin-bottom: 5px;
+    }
+    .chaos-control .value {
+      text-align: center;
+      font-weight: bold;
+      color: #00d9ff;
+    }
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      margin-top: 15px;
+    }
+    button {
+      flex: 1;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    button:hover {
+      transform: translateY(-2px);
+    }
+    .btn-apply {
+      background: #e94560;
+      color: white;
+    }
+    .btn-reset {
+      background: #00d9ff;
+      color: #1a1a2e;
+    }
+    .request-log {
+      background: #16213e;
+      border-radius: 12px;
+      padding: 20px;
+      border: 1px solid #0f3460;
+    }
+    .request-log h2 {
+      margin-bottom: 15px;
+      color: #00d9ff;
+    }
+    .log-entries {
+      font-family: 'Monaco', 'Menlo', monospace;
+      font-size: 0.85rem;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .log-entry {
+      padding: 5px 10px;
+      border-radius: 4px;
+      margin-bottom: 3px;
+    }
+    .log-entry.success { background: rgba(0, 255, 136, 0.1); color: #00ff88; }
+    .log-entry.error { background: rgba(255, 68, 68, 0.1); color: #ff4444; }
+    .log-entry.slow { background: rgba(255, 170, 0, 0.1); color: #ffaa00; }
+    .slo-bar {
+      margin-top: 10px;
+    }
+    .slo-bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: #888;
+      margin-bottom: 5px;
+    }
+    .slo-bar-track {
+      height: 8px;
+      background: #0f3460;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .slo-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.3s, background 0.3s;
+    }
+    .links {
+      text-align: center;
+      margin-top: 30px;
+      padding-top: 20px;
+      border-top: 1px solid #0f3460;
+    }
+    .links a {
+      color: #00d9ff;
+      text-decoration: none;
+      margin: 0 15px;
+    }
+    .links a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>SRE Demo Dashboard</h1>
+      <p>リアルタイムでサービスの状態を監視し、カオスを注入できます</p>
+    </header>
+
+    <!-- メトリクス表示 -->
+    <div class="grid">
+      <div class="card">
+        <h3>Service Status</h3>
+        <div style="display: flex; align-items: center;">
+          <span class="status-indicator healthy" id="statusIndicator"></span>
+          <span id="statusText">Healthy</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Availability (SLO: 99%)</h3>
+        <div class="metric good" id="availability">--<span class="metric-unit">%</span></div>
+        <div class="slo-bar">
+          <div class="slo-bar-label">
+            <span>0%</span>
+            <span>SLO: 99%</span>
+            <span>100%</span>
+          </div>
+          <div class="slo-bar-track">
+            <div class="slo-bar-fill" id="availabilityBar" style="width: 100%; background: #00ff88;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>P95 Latency (SLO: &lt;300ms)</h3>
+        <div class="metric good" id="latency">--<span class="metric-unit">ms</span></div>
+        <div class="slo-bar">
+          <div class="slo-bar-label">
+            <span>0ms</span>
+            <span>SLO: 300ms</span>
+            <span>500ms</span>
+          </div>
+          <div class="slo-bar-track">
+            <div class="slo-bar-fill" id="latencyBar" style="width: 20%; background: #00ff88;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Error Budget Remaining</h3>
+        <div class="metric good" id="errorBudget">100<span class="metric-unit">%</span></div>
+        <div class="slo-bar">
+          <div class="slo-bar-label">
+            <span>Empty</span>
+            <span></span>
+            <span>Full</span>
+          </div>
+          <div class="slo-bar-track">
+            <div class="slo-bar-fill" id="budgetBar" style="width: 100%; background: #00ff88;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- カオスコントロール -->
+    <div class="chaos-panel">
+      <h2>⚡ Chaos Controls</h2>
+      <div class="chaos-controls">
+        <div class="chaos-control">
+          <label>Error Rate</label>
+          <input type="range" id="errorRate" min="0" max="50" value="0">
+          <div class="value"><span id="errorRateValue">0</span>%</div>
+        </div>
+        <div class="chaos-control">
+          <label>Additional Latency</label>
+          <input type="range" id="latencyMs" min="0" max="1000" step="50" value="0">
+          <div class="value"><span id="latencyMsValue">0</span>ms</div>
+        </div>
+        <div class="chaos-control">
+          <label>CPU Burn</label>
+          <input type="range" id="cpuBurn" min="0" max="1" value="0">
+          <div class="value"><span id="cpuBurnValue">OFF</span></div>
+        </div>
+      </div>
+      <div class="btn-group">
+        <button class="btn-apply" onclick="applyChaos()">Apply Chaos</button>
+        <button class="btn-reset" onclick="resetChaos()">Reset All</button>
+      </div>
+    </div>
+
+    <!-- リクエストログ -->
+    <div class="request-log">
+      <h2>📡 Live Requests</h2>
+      <div class="log-entries" id="logEntries">
+        <div class="log-entry success">Waiting for requests...</div>
+      </div>
+    </div>
+
+    <!-- 外部リンク -->
+    <div class="links">
+      <a href="http://localhost:3002" target="_blank">📊 Grafana Dashboard</a>
+      <a href="http://localhost:9090" target="_blank">📈 Prometheus</a>
+      <a href="http://localhost:16686" target="_blank">🔍 Jaeger Traces</a>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = 'http://localhost:8100';
+    let requestCount = 0;
+    let errorCount = 0;
+    let latencies = [];
+
+    // スライダー値表示の更新
+    document.getElementById('errorRate').addEventListener('input', (e) => {
+      document.getElementById('errorRateValue').textContent = e.target.value;
+    });
+    document.getElementById('latencyMs').addEventListener('input', (e) => {
+      document.getElementById('latencyMsValue').textContent = e.target.value;
+    });
+    document.getElementById('cpuBurn').addEventListener('input', (e) => {
+      document.getElementById('cpuBurnValue').textContent = e.target.value === '1' ? 'ON' : 'OFF';
+    });
+
+    // カオス適用
+    async function applyChaos() {
+      const errorRate = document.getElementById('errorRate').value;
+      const latencyMs = document.getElementById('latencyMs').value;
+      const cpuBurn = document.getElementById('cpuBurn').value;
+
+      try {
+        await fetch(`${API_BASE}/chaos?error_rate=${errorRate}&latency_ms=${latencyMs}&cpu_burn=${cpuBurn}`, {
+          method: 'POST'
+        });
+        addLog('Chaos settings applied', 'slow');
+      } catch (e) {
+        addLog('Failed to apply chaos: ' + e.message, 'error');
+      }
+    }
+
+    // カオスリセット
+    async function resetChaos() {
+      try {
+        await fetch(`${API_BASE}/chaos/reset`, { method: 'POST' });
+        document.getElementById('errorRate').value = 0;
+        document.getElementById('latencyMs').value = 0;
+        document.getElementById('cpuBurn').value = 0;
+        document.getElementById('errorRateValue').textContent = '0';
+        document.getElementById('latencyMsValue').textContent = '0';
+        document.getElementById('cpuBurnValue').textContent = 'OFF';
+        addLog('Chaos settings reset', 'success');
+      } catch (e) {
+        addLog('Failed to reset chaos: ' + e.message, 'error');
+      }
+    }
+
+    // ログ追加
+    function addLog(message, type) {
+      const logEntries = document.getElementById('logEntries');
+      const entry = document.createElement('div');
+      entry.className = `log-entry ${type}`;
+      const time = new Date().toLocaleTimeString();
+      entry.textContent = `[${time}] ${message}`;
+      logEntries.insertBefore(entry, logEntries.firstChild);
+
+      // 最大50件
+      while (logEntries.children.length > 50) {
+        logEntries.removeChild(logEntries.lastChild);
+      }
+    }
+
+    // メトリクス更新
+    function updateMetrics() {
+      const total = requestCount;
+      const errors = errorCount;
+      const availability = total > 0 ? ((total - errors) / total * 100) : 100;
+      const avgLatency = latencies.length > 0
+        ? latencies.slice(-20).sort((a,b) => a-b)[Math.floor(latencies.slice(-20).length * 0.95)] || 0
+        : 0;
+
+      // 可用性
+      const availEl = document.getElementById('availability');
+      availEl.innerHTML = `${availability.toFixed(1)}<span class="metric-unit">%</span>`;
+      availEl.className = 'metric ' + (availability >= 99 ? 'good' : availability >= 95 ? 'warning' : 'bad');
+
+      const availBar = document.getElementById('availabilityBar');
+      availBar.style.width = `${availability}%`;
+      availBar.style.background = availability >= 99 ? '#00ff88' : availability >= 95 ? '#ffaa00' : '#ff4444';
+
+      // レイテンシ
+      const latEl = document.getElementById('latency');
+      latEl.innerHTML = `${Math.round(avgLatency)}<span class="metric-unit">ms</span>`;
+      latEl.className = 'metric ' + (avgLatency <= 300 ? 'good' : avgLatency <= 500 ? 'warning' : 'bad');
+
+      const latBar = document.getElementById('latencyBar');
+      latBar.style.width = `${Math.min(avgLatency / 500 * 100, 100)}%`;
+      latBar.style.background = avgLatency <= 300 ? '#00ff88' : avgLatency <= 500 ? '#ffaa00' : '#ff4444';
+
+      // エラーバジェット (1%がフルとして計算)
+      const errorRate = total > 0 ? (errors / total * 100) : 0;
+      const budgetRemaining = Math.max(0, 100 - (errorRate / 1 * 100));
+      const budgetEl = document.getElementById('errorBudget');
+      budgetEl.innerHTML = `${budgetRemaining.toFixed(0)}<span class="metric-unit">%</span>`;
+      budgetEl.className = 'metric ' + (budgetRemaining >= 50 ? 'good' : budgetRemaining >= 20 ? 'warning' : 'bad');
+
+      const budgetBar = document.getElementById('budgetBar');
+      budgetBar.style.width = `${budgetRemaining}%`;
+      budgetBar.style.background = budgetRemaining >= 50 ? '#00ff88' : budgetRemaining >= 20 ? '#ffaa00' : '#ff4444';
+
+      // ステータス
+      const indicator = document.getElementById('statusIndicator');
+      const statusText = document.getElementById('statusText');
+      if (availability >= 99 && avgLatency <= 300) {
+        indicator.className = 'status-indicator healthy';
+        statusText.textContent = 'Healthy';
+      } else if (availability >= 95) {
+        indicator.className = 'status-indicator degraded';
+        statusText.textContent = 'Degraded';
+      } else {
+        indicator.className = 'status-indicator down';
+        statusText.textContent = 'Critical';
+      }
+    }
+
+    // 定期リクエスト
+    async function sendRequest() {
+      const start = performance.now();
+      try {
+        const res = await fetch(`${API_BASE}/items`);
+        const latency = performance.now() - start;
+        latencies.push(latency);
+        if (latencies.length > 100) latencies.shift();
+
+        requestCount++;
+        if (!res.ok) {
+          errorCount++;
+          addLog(`GET /items → ${res.status} (${Math.round(latency)}ms)`, 'error');
+        } else if (latency > 300) {
+          addLog(`GET /items → 200 (${Math.round(latency)}ms) SLOW`, 'slow');
+        } else {
+          addLog(`GET /items → 200 (${Math.round(latency)}ms)`, 'success');
+        }
+      } catch (e) {
+        requestCount++;
+        errorCount++;
+        addLog(`GET /items → FAILED: ${e.message}`, 'error');
+      }
+      updateMetrics();
+    }
+
+    // 初期化
+    setInterval(sendRequest, 1000);
+    sendRequest();
+  </script>
+</body>
+</html>
